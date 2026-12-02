@@ -1,0 +1,109 @@
+% Document : compte rendu des DM
+% Auteur : Xavier Gandibleux (trame) -- Lakhdar Bouguerra (contenu)
+% Année académique : 2026-2027
+
+\documentclass[a4paper,10pt]{article}
+
+
+% passe en mode large sur la page A4
+\usepackage{a4wide}
+
+% document francisé
+\usepackage{babel}
+\babelprovide[import, main]{french}
+
+% permet la frappe de caracteres accentues
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+% paquets ajoutes pour le compte rendu
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\graphicspath{{figures/}}
+\lstset{basicstyle=\ttfamily\footnotesize, frame=single, columns=fullflexible,
+        keywordstyle=\bfseries, morekeywords={function,end,using,for,in,return},
+        literate={é}{{\'e}}1 {è}{{\`e}}1}
+\floatname{algorithm}{Algorithme}
+\algrenewcommand\algorithmicwhile{\textbf{tant que}}
+\algrenewcommand\algorithmicdo{\textbf{faire}}
+\algrenewcommand\algorithmicend{\textbf{fin}}
+\algrenewcommand\algorithmicif{\textbf{si}}
+\algrenewcommand\algorithmicthen{\textbf{alors}}
+\algrenewcommand\algorithmicelse{\textbf{sinon}}
+\algrenewcommand\algorithmicfor{\textbf{pour}}
+\algrenewcommand\algorithmicrepeat{\textbf{répéter}}
+\algrenewcommand\algorithmicuntil{\textbf{jusqu'à}}
+\algrenewcommand\algorithmicreturn{\textbf{retourner}}
+
+
+% individualisation des parametres de la page
+\parskip8pt
+\setlength{\topmargin}{-25mm}
+\setlength{\textheight}{250mm}
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\begin{document}
+
+~
+\vspace{50mm}
+{\large
+\begin{center}
+  Nantes Université --- UFR Sciences et Techniques\\
+  Master informatique\\
+  Année académique 2026-2027
+  \vspace{30mm}
+
+  { \LARGE
+
+     Dossier Exercice d'implémentation\\
+     \vspace{5mm}
+
+     {\huge \textbf{Métaheuristiques}}
+     \vspace{5mm}
+
+     Lakhdar \textsc{Bouguerra}
+     \vspace{50mm}
+
+
+  }
+\end{center}
+}
+
+\vfill
+\break
+
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+
+\input{CR_EI1.tex}
+
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+
+\input{cr_ei2.tex}  % decommenter lors de la composition du EI2
+
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+
+%\input{cr_ei3.tex} % decommenter lors de la composition du EI3
+
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+
+\begin{thebibliography}{99}
+\bibitem{DGR04} X.~Delorme, X.~Gandibleux, J.~Rodriguez. GRASP for set packing problems. \emph{European Journal of Operational Research}, 153(3):564--580, 2004.
+\bibitem{FR95} T.~A.~Feo, M.~G.~C.~Resende. Greedy randomized adaptive search procedures. \emph{Journal of Global Optimization}, 6:109--133, 1995.
+\bibitem{PR00} M.~Prais, C.~C.~Ribeiro. Reactive GRASP: an application to a matrix decomposition problem in TDMA traffic assignment. \emph{INFORMS Journal on Computing}, 12(3):164--176, 2000.
+\bibitem{BGKRS95} R.~S.~Barr, B.~L.~Golden, J.~P.~Kelly, M.~G.~C.~Resende, W.~R.~Stewart. Designing and reporting on computational experiments with heuristic methods. \emph{Journal of Heuristics}, 1(1):9--32, 1995.
+\bibitem{JuMP} M.~Lubin, O.~Dowson, J.~Dias Garcia, J.~Huchette, B.~Legat, J.~P.~Vielma. JuMP 1.0: recent improvements to a modeling language for mathematical optimization. \emph{Mathematical Programming Computation}, 15:581--589, 2023.
+\bibitem{HiGHS} Q.~Huangfu, J.~A.~J.~Hall. Parallelizing the dual revised simplex method. \emph{Mathematical Programming Computation}, 10:119--142, 2018.
+\end{thebibliography}
+
+
+
+\end{document}

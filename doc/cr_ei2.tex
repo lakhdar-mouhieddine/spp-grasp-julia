@@ -1,0 +1,311 @@
+% =====================================================================================
+% Document : rendu du IE2
+% Auteur : Xavier Gandibleux (trame) -- Lakhdar Bouguerra (contenu)
+% Année académique : 2026-2027
+
+\section*{Livrable de l'exercice d'implémentation 2 : \\ Métaheuristique GRASP et extensions}
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Présentation succincte de GRASP appliqué sur le SPP}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+GRASP (\emph{Greedy Randomized Adaptive Search Procedure} \cite{FR95}) répète deux phases tant que le budget de calcul n'est pas épuisé. La première construit une solution par un glouton randomisé, la seconde l'améliore par recherche locale. On conserve la meilleure solution rencontrée. Les deux briques de l'EI1 sont réutilisées telles quelles.
+
+\begin{algorithm}[H]
+\caption{GRASP (\texttt{graspSPP}, \texttt{src/grasp.jl})}
+\begin{algorithmic}[1]
+\State $z_{best} \gets -\infty$
+\While{temps écoulé $<$ budget}
+  \State $x \gets$ \textsc{ConstructionRandomisée}$(\alpha)$
+  \State $x \gets$ \textsc{PlusProfondeDescente}$(x)$ \Comment{échanges 0-1, 1-1, 2-1, 1-2 (EI1)}
+  \If{$z(x) > z_{best}$} $x_{best}\gets x$ ; $z_{best}\gets z(x)$ \EndIf
+\EndWhile
+\State \Return $x_{best}$
+\end{algorithmic}
+\end{algorithm}
+
+\noindent
+\textbf{Construction randomisée.} C'est le glouton de l'EI1, à une différence près : au lieu de prendre la meilleure variable, on tire uniformément une variable dans la liste restreinte de candidats
+\[
+  RCL=\{j\in I : u_j \ge u_{min} + \alpha\,(u_{max}-u_{min})\},
+\]
+où $u_{min}$ et $u_{max}$ sont les utilités extrêmes des candidats encore réalisables. On suit la convention de \cite{DGR04} : $\alpha=1$ redonne le glouton pur (au départage des ex-aequo près), et $\alpha=0$ une construction purement aléatoire.
+
+\noindent
+\textbf{Choix de mise en \oe uvre.}
+\begin{itemize}
+\item Le critère d'arrêt est un budget de temps (60 s par défaut), et non un nombre d'itérations : cela rend les variantes comparables à effort de calcul égal.
+\item Chaque run utilise un générateur \texttt{MersenneTwister} initialisé avec une graine (1 à 10), ce qui rend les runs reproductibles.
+\item Le meilleur $z$ connu est relevé à intervalles réguliers (toutes les 10 s) pour tracer la convergence.
+\item Une itération coûte entre 0{,}02 ms (\texttt{100rnd0400}) et 0{,}5 ms (\texttt{1000rnd0100}), soit de 2\,000 à 45\,000 itérations par seconde selon l'instance.
+\end{itemize}
+
+\noindent
+\textbf{Illustration sur \texttt{didactic} ($\alpha=0.5$).}
+\begin{enumerate}
+\item On a $u_{min}=1.0$ et $u_{max}=6.5$, donc la limite vaut $1+0.5\times5.5=3.75$ et $RCL=\{6,7\}$. Supposons que le tirage donne $x_7$ : les variables 1, 2, 3, 5, 8 et 9 deviennent irréalisables, et il reste $I=\{4,6\}$.
+\item On a $u_4=3.0$ et $u_6=6.5$, la limite vaut $3+0.5\times3.5=4.75$, donc $RCL=\{6\}$ : on ajoute $x_6$, puis $x_4$.
+\end{enumerate}
+On retrouve $\{x_4,x_6,x_7\}$ ($z=30$). Avec $\alpha=0$, toutes les variables sont candidates au premier pas ; on peut alors obtenir par exemple $\{x_1\}$ ($z=10$), que la descente ramène à $z=30$ comme illustré à l'EI1.
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Présentation succincte de(s) extension(s) apportée(s) à GRASP appliqué au SPP}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+\textbf{Extension retenue : ReactiveGRASP} (\cite{PR00} ; algorithme 5 de \cite{DGR04}). Le bon réglage de $\alpha$ dépend de l'instance (voir l'étude ci-dessous). ReactiveGRASP ne fixe donc pas $\alpha$ : il le tire dans un ensemble $\mathcal{A}$ selon des probabilités $p_\alpha$, qu'il apprend au fil des itérations.
+
+\begin{algorithm}[H]
+\caption{ReactiveGRASP (\texttt{graspSPP(\dots; reactive=true)})}
+\begin{algorithmic}[1]
+\State $p_\alpha \gets 1/|\mathcal{A}|$ et $Pool_\alpha \gets \emptyset$, pour tout $\alpha\in\mathcal{A}$
+\While{temps écoulé $<$ budget}
+  \State tirer $\alpha$ selon $(p_\alpha)$ ; $x \gets$ \textsc{PlusProfondeDescente}(\textsc{ConstructionRandomisée}$(\alpha)$)
+  \State mettre à jour $x_{best}$, $z_{worst}$, et $Pool_\alpha$ (les 5 meilleures valeurs obtenues avec $\alpha$)
+  \If{l'itération est un multiple de $N_\alpha$}
+    \State $v_\alpha \gets \left(\dfrac{\overline{Pool_\alpha}-z_{worst}}{z_{best}-z_{worst}}\right)^{\delta}$ ; \quad $p_\alpha \gets v_\alpha / \sum_{\alpha'} v_{\alpha'}$
+  \EndIf
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+\noindent
+\textbf{Choix de mise en \oe uvre.}
+\begin{itemize}
+\item $\mathcal{A}=\{0.1, 0.2, \dots, 1.0\}$ (10 valeurs). Un premier essai avec $\{0.5,\dots,1.0\}$ a été abandonné, car l'étude de $\alpha$ montrait que les petites valeurs sont souvent les meilleures.
+\item $N_\alpha = 500$ itérations. Comme on fait plusieurs milliers d'itérations par seconde, les probabilités sont mises à jour plusieurs fois par seconde. La valeur de 52 itérations utilisée dans l'article correspondait à des itérations beaucoup plus coûteuses. Ce choix est justifié par l'étude de réglage présentée plus loin (tableau~\ref{tab:rparams}).
+\item $\delta=5$, comme dans l'article : l'exposant accentue l'écart entre les bonnes et les mauvaises valeurs de $\alpha$.
+\item Un $\alpha$ jamais tiré reçoit la valuation moyenne des autres. Toute probabilité est en outre minorée par $10^{-3}$, pour qu'aucune valeur ne disparaisse définitivement : le rôle de $\alpha$ peut changer au cours de la recherche.
+\end{itemize}
+
+\noindent
+\textbf{Illustration.} Supposons qu'après 500 itérations $z_{best}=330$ et $z_{worst}=250$, et que les moyennes des pools soient 322 pour $\alpha=0.3$ et 300 pour $\alpha=1.0$. Alors $v_{0.3}=(72/80)^5=0.59$ et $v_{1.0}=(50/80)^5=0.095$ : la valeur $0.3$ sera tirée environ six fois plus souvent que $1.0$.
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Expérimentation numérique de GRASP en version de base}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+\textbf{Protocole.} La machine est celle de l'EI1 (Xeon à 2{,}10 GHz, Julia 1.13.4), avec un processus Julia par c\oe ur et aucune autre charge de calcul. Le protocole suit les recommandations de Barr et al. \cite{BGKRS95} : instances variées et décrites, conditions de calcul documentées, graines fixées, budget identique pour toutes les variantes, comparaison à une référence exacte.
+\begin{itemize}
+\item \textbf{Budget} : 60 s de temps réel par run, sur les 11 instances de l'EI1, avec 10 runs par instance (graines 1 à 10).
+\item \textbf{Critère d'arrêt} : épuisement du budget.
+\item \textbf{Relevés} : le meilleur $\hat z$ connu toutes les 10 s, dont on tire $\hat z_{min}$, $\hat z_{moy}$ et $\hat z_{max}$ sur les 10 runs.
+\end{itemize}
+Les deux variantes ont tourné simultanément, chacune sur son propre c\oe ur : elles disposent ainsi de la même puissance de calcul. Une interruption de la machine virtuelle a coupé l'expérimentation pendant le dernier groupe de runs : les runs 2 à 10 de \texttt{1000rnd0100} ont été relancés dans les mêmes conditions (mêmes graines, deux variantes en parallèle).
+
+\noindent
+\textbf{Influence de $\alpha$.} GRASP de base a d'abord été lancé avec 7 valeurs de $\alpha$, à raison de 3 runs de 5 s par valeur et par instance (\texttt{etudeAlphaSPP()}). Le tableau~\ref{tab:alpha} donne le meilleur $\hat z$ moyen et la figure~\ref{fig:alpha} les qualités relatives.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+\input{tables/ei2_alpha.tex}
+\end{tabular}
+\caption{GRASP de base : $\hat z$ moyen sur 3 runs de 5 s, en fonction de $\alpha$ (meilleure valeur en gras).}
+\label{tab:alpha}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{ei2_alpha.pdf}
+\caption{Influence de $\alpha$. À gauche, meilleure solution trouvée ; à droite, qualité moyenne des optima locaux.}
+\label{fig:alpha}
+\end{figure}
+
+\input{analyse_alpha.tex}
+
+\noindent
+\textbf{Examen d'un run.} La figure~\ref{fig:run} montre un run complet de 60 s sur \texttt{500rnd0100} ($\alpha=0.3$), dont environ une itération sur 120 est représentée. Pour chaque itération, on voit la solution construite, la solution après descente, et la meilleure solution connue.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{ei2_run_base.pdf}
+\caption{GRASP de base, \texttt{500rnd0100}, $\alpha=0.3$, run 1 (60 s, échantillonné).}
+\label{fig:run}
+\end{figure}
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Expérimentation numérique de GRASP en version étendue}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+\textbf{Protocole.} Il est identique à celui de la version de base (même machine, 60 s, 10 runs, graines 1 à 10, relevés toutes les 10 s). Les paramètres de ReactiveGRASP sont ceux donnés plus haut. Les deux variantes sont présentées ensemble, sur la figure~\ref{fig:conv} et dans le tableau~\ref{tab:final}, pour faciliter la comparaison.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ei2_convergence.pdf}
+\caption{$\hat z_{min}$, $\hat z_{moy}$ et $\hat z_{max}$ (10 runs) toutes les 10 s, pour GRASP ($\alpha=0.3$, orange) et ReactiveGRASP (bleu). Pointillés : $\tilde z$ du solveur MIP.}
+\label{fig:conv}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & & \multicolumn{4}{c}{GRASP ($\alpha=0.3$)} & \multicolumn{4}{c}{ReactiveGRASP} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+instance & $\tilde z$ & $\hat z_{min}$ & $\hat z_{max}$ & $\hat z_{moy}$ & itér. & $\hat z_{min}$ & $\hat z_{max}$ & $\hat z_{moy}$ & itér. \\
+\midrule
+\input{tables/ei2_final.tex}
+\end{tabular}
+\caption{Résultats finaux après 60 s (10 runs). « itér. » : nombre moyen d'itérations GRASP par run.}
+\label{tab:final}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrcccccc}
+\toprule
+ & & \multicolumn{2}{c}{à 0{,}2 s} & \multicolumn{2}{c}{à 1 s} & \multicolumn{2}{c}{à 60 s} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+instance & $z_{ref}$ & G & RG & G & RG & G & RG \\
+\midrule
+\input{tables/ei2_succes.tex}
+\end{tabular}
+\caption{Nombre de runs (sur 10) ayant atteint $z_{ref}$. G : GRASP ($\alpha=0.3$) ; RG : ReactiveGRASP. Colonnes 0{,}2 s et 1 s : expérience à grain fin décrite ci-dessous.}
+\label{tab:succes}
+\end{table}
+
+\noindent
+\textbf{Vitesse de convergence (expérience complémentaire).} Avec des relevés toutes les 10 s, les deux variantes semblent avoir convergé dès le premier relevé sur presque toutes les instances. Pour mesurer ce qui se passe avant, on a relancé les deux variantes avec un budget de 5 s et des relevés à 0{,}05, 0{,}1, 0{,}2, 0{,}5, 1, 2 et 5 s (10 runs, mêmes graines ; fichiers \texttt{res/EI2\_*\_fin\_runs.csv}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{ei2_fin.pdf}
+\caption{$\hat z_{moy}$ (en \% de $z_{ref}$) pendant les 5 premières secondes, échelle logarithmique ; la zone colorée va de $\hat z_{min}$ à $\hat z_{max}$.}
+\label{fig:fin}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{$t=0.05$ s} & \multicolumn{2}{c}{$t=0.2$ s} & \multicolumn{2}{c}{$t=1$ s} & \multicolumn{2}{c}{$t=5$ s} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+instance & $z_{ref}$ & G & RG & G & RG & G & RG & G & RG \\
+\midrule
+\input{tables/ei2_fin.tex}
+\end{tabular}
+\caption{$\hat z_{moy}$ (10 runs) aux premiers instants. G : GRASP ($\alpha=0.3$) ; RG : ReactiveGRASP.}
+\label{tab:fin}
+\end{table}
+
+\noindent
+\textbf{Réglage des paramètres de ReactiveGRASP.} La solution opérationnelle a ses propres paramètres : la période de mise à jour $N_\alpha$ et l'exposant $\delta$. On a testé $N_\alpha\in\{50, 500, 5000\}$ et $\delta\in\{1, 5\}$, avec 5 runs de 5 s par configuration (\texttt{etudeReactiveSPP()}, fichier \texttt{res/EI2\_reactive\_params.csv}). L'étude porte sur les 4 instances que les deux variantes ne résolvent pas toutes à 0{,}2 s (tableau~\ref{tab:succes}) ; sur les 7 autres, la référence est atteinte presque immédiatement et l'étude n'y apporterait rien.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{$N_\alpha=50$} & \multicolumn{2}{c}{$N_\alpha=500$} & \multicolumn{2}{c}{$N_\alpha=5000$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+instance & $\delta=1$ & $\delta=5$ & $\delta=1$ & $\delta=5$ & $\delta=1$ & $\delta=5$ \\
+\midrule
+\input{tables/ei2_reactive_params.tex}
+\end{tabular}
+\caption{ReactiveGRASP : $\hat z_{moy}$ (5 runs) à 1 s / à 5 s, selon $(N_\alpha,\delta)$ ; en gras, la meilleure valeur à 5 s.}
+\label{tab:rparams}
+\end{table}
+
+\noindent
+Ces paramètres ont peu d'influence : sur \texttt{500rnd0100} et \texttt{500rnd1100}, toutes les configurations atteignent la référence à 5 s, et les écarts restants sont de l'ordre de la variabilité de 5 runs. On observe une légère tendance en faveur de $\delta=5$ sur \texttt{500rnd1500} : 1195{,}6 et 1195{,}0 pour $N_\alpha\in\{50,500\}$, contre 1193{,}4 et 1192{,}0 avec $\delta=1$. Le couple $(500, 5)$ est le seul à atteindre 64 dans tous les runs sur \texttt{200rnd0400}. On retient donc $N_\alpha=500$ et $\delta=5$, les valeurs utilisées dans les expérimentations. Le fait que ReactiveGRASP soit peu sensible à ses propres paramètres est un avantage pratique : contrairement à $\alpha$ pour GRASP, ils ne demandent pas de réglage fin.
+
+\noindent
+\textbf{Apprentissage de $\alpha$.} Le tableau~\ref{tab:ralpha} donne les probabilités finales moyennes (10 runs). La figure~\ref{fig:probas} montre leur évolution au cours d'un run.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+\input{tables/ei2_reactive_alpha.tex}
+\end{tabular}
+\caption{ReactiveGRASP : probabilité finale moyenne de chaque valeur de $\alpha$ (la plus forte en gras).}
+\label{tab:ralpha}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{ei2_probas_pb_500rnd0100.pdf}
+\includegraphics[width=0.85\textwidth]{ei2_probas_pb_200rnd0400.pdf}
+\caption{Évolution des probabilités $p_\alpha$ (run 1). En haut \texttt{500rnd0100}, en bas \texttt{200rnd0400}.}
+\label{fig:probas}
+\end{figure}
+
+\input{analyse_reactive.tex}
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Discussion}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\input{discussion_ei2.tex}
+
+\vfill
+\break

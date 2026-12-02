@@ -1,0 +1,267 @@
+% =====================================================================================
+% Document : rendu du IE1
+% Auteur : Xavier Gandibleux (trame) -- Lakhdar Bouguerra (contenu)
+% Année académique : 2026-2027
+
+\section*{Livrable de l'exercice d'implémentation  1 : \\ Heuristiques de construction et d'amélioration gloutonnes}
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Modélisation JuMP du SPP}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+Le \emph{Set Packing Problem} pondéré considère $n$ variables binaires et $m$ contraintes de packing ; $a_{ij}=1$ si la variable $j$ apparaît dans la contrainte $i$ :
+\[
+  (SPP)\quad \max z(x)=\sum_{j=1}^{n} c_j x_j \quad \text{s.c.} \quad \sum_{j=1}^{n} a_{ij}x_j \le 1,\ i=1,\dots,m, \qquad x_j\in\{0,1\},\ j=1,\dots,n.
+\]
+Deux variables partageant une contrainte ne peuvent donc pas valoir 1 simultanément. La modélisation JuMP reprend la fonction \texttt{setSPP} fournie (fichier \texttt{src/exact.jl}) :
+
+\begin{lstlisting}[language=]
+function setSPP(C::Vector{Int}, A::Matrix{Int})
+    m, n = size(A)
+    spp = Model()
+    @variable(spp, x[1:n], Bin)
+    @objective(spp, Max, dot(C, x))
+    @constraint(spp, cte[i = 1:m], sum(A[i, j] * x[j] for j in 1:n) <= 1)
+    return spp
+end
+\end{lstlisting}
+
+\noindent
+Cette écriture dense produit $m\times n$ termes, dont la plupart sont nuls. Pour \texttt{1000rnd0100}, cela fait 5 millions de termes. Le code utilise donc une écriture creuse du même modèle, qui ne parcourt que les variables présentes dans chaque contrainte :
+
+\begin{lstlisting}[language=]
+@constraint(model, cte[i = 1:spp.m], sum(x[j] for j in spp.rows[i]) <= 1)
+\end{lstlisting}
+
+\noindent
+Le modèle est résolu avec HiGHS \cite{HiGHS} (v1.28, via JuMP \cite{JuMP} v1.32), en mono-thread et avec une limite de 600 secondes par instance (fonction \texttt{resoudreExact}). GLPK reste disponible en option (\texttt{solver=:GLPK}). Les neuf premières instances ont été résolues avec l'écriture dense, et \texttt{1000rnd0100} avec l'écriture creuse. Le temps mesuré est celui de \texttt{optimize!} seul, sans la construction du modèle.
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Instances numériques de SPP}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+Les 10 instances sont tirées de la collection de X.~Delorme (format OR-library). Elles ont été choisies pour faire varier, d'une instance à l'autre, la taille ($n$ de 100 à 1000, $m$ de 500 à 5000), la densité de la matrice $A$ (de 0{,}7\,\% à 3\,\%), le nombre moyen de variables par contrainte et la nature des coûts (pondérés $c_j\in[1,20]$ ou \emph{unicost} $c_j=1$). Elles sont listées dans \texttt{INSTANCES} (fichier \texttt{src/common.jl}).
+
+\noindent
+Les premières expériences de l'EI2 ont montré que ces 10 instances sont résolues par GRASP en quelques secondes, ce qui laisse peu de place pour départager les variantes. Une 11e instance, de grande taille, a donc été ajoutée à l'ensemble des expérimentations : \texttt{2000rnd0100} ($n=2000$, $m=10\,000$, un demi-million de non-zéros). L'énoncé demande « au moins » 10 instances.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrrrlr}
+\toprule
+instance & $n$ & $m$ & $nnz(A)$ & densité (\%) & var./contr. & contr./var. & coûts & $\bar z$ (LP) \\
+\midrule
+100rnd0100 & 100 & 500 & 1000 & 2.00 & 2.0 & 10.0 & $[1,20]$ & 514.50 \\
+100rnd0400 & 100 & 500 & 1513 & 3.03 & 3.0 & 15.1 & unicost & 25.54 \\
+200rnd0100 & 200 & 1000 & 2978 & 1.49 & 3.0 & 14.9 & $[1,20]$ & 581.07 \\
+200rnd0400 & 200 & 1000 & 2000 & 1.00 & 2.0 & 10.0 & unicost & 100.00 \\
+500rnd0100 & 500 & 2500 & 15313 & 1.23 & 6.1 & 30.6 & $[1,20]$ & 676.53 \\
+500rnd0600 & 500 & 2500 & 27425 & 2.19 & 11.0 & 54.9 & unicost & 28.31 \\
+500rnd1100 & 500 & 500 & 5657 & 2.26 & 11.3 & 11.3 & $[1,20]$ & 547.16 \\
+500rnd1500 & 500 & 1500 & 5190 & 0.69 & 3.5 & 10.4 & $[1,20]$ & 1429.94 \\
+500rnd1800 & 500 & 1500 & 16508 & 2.20 & 11.0 & 33.0 & unicost & 31.27 \\
+1000rnd0100 & 1000 & 5000 & 130110 & 2.60 & 26.0 & 130.1 & $[1,20]$ & 330.26 \\
+\midrule
+2000rnd0100 & 2000 & 10000 & 508982 & 2.54 & 50.9 & 254.5 & $[1,20]$ & 339.62 \\
+\bottomrule
+\end{tabular}
+\caption{Les 10 instances sélectionnées, plus l'instance de grande taille \texttt{2000rnd0100} (préfixe \texttt{pb\_} omis). $\bar z$ : valeur de la relaxation linéaire ($x_j\in[0,1]$, HiGHS), borne supérieure de l'optimum ; fichier \texttt{res/relaxation\_lineaire.csv}.}
+\end{table}
+
+\noindent
+\noindent\textbf{Instances de la littérature.} \texttt{1000rnd0100} et \texttt{2000rnd0100} sont les instances Rnd~1 et Rnd~9 du tableau~1 de \cite{DGR04}. Pour chacune, quatre caractéristiques coïncident : les dimensions, les coûts dans $[1,20]$, la densité (2{,}60\,\% et 2{,}54\,\%) et la valeur de la relaxation linéaire (330{,}26 et 339{,}62, retrouvées exactement avec HiGHS). L'article donne pour elles des optima \emph{prouvés}, $z^*=67$ et $z^*=40$, qui servent de référence dans tout le dossier.
+
+\noindent
+L'instance didactique \texttt{didactic.dat} ($n=9$, $m=7$, $c=(10,5,8,6,9,13,11,4,6)$) sert d'exemple illustratif tout au long du dossier.
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Heuristique de construction appliquée au SPP}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+\textbf{Principe.} On part de la solution triviale $x=0$ et on fixe des variables à 1 tant que la solution reste réalisable (algorithme \emph{greedy2} de \cite{DGR04}). Chaque variable est évaluée par son utilité
+\[
+  u_j = \frac{c_j}{|\{i : a_{ij}=1\}|},
+\]
+qui favorise les variables rapportant beaucoup et consommant peu de contraintes. À chaque étape, on ajoute la variable candidate d'utilité maximale (à égalité, celle de plus petit indice), puis on retire des candidats toutes les variables qui partagent une contrainte avec elle. La solution obtenue est réalisable par construction et maximale : aucune variable ne peut plus être ajoutée.
+
+\begin{algorithm}[H]
+\caption{Construction gloutonne (\texttt{construction}, \texttt{src/construction.jl})}
+\begin{algorithmic}[1]
+\State $x \gets 0$ ; $I \gets \{1,\dots,n\}$ \Comment{candidats réalisables}
+\While{$I \neq \emptyset$}
+  \State $j^\star \gets \arg\max_{j\in I} u_j$
+  \State $x_{j^\star} \gets 1$
+  \State $I \gets I \setminus \{ j : \exists i,\ a_{ij}=a_{ij^\star}=1\}$ \Comment{conflits avec $j^\star$, $j^\star$ inclus}
+\EndWhile
+\State \Return $x$
+\end{algorithmic}
+\end{algorithm}
+
+\noindent
+\textbf{Choix de mise en \oe uvre.} Une solution est stockée avec, pour chaque contrainte $i$, la variable qui la sature : \texttt{owner[i]} (0 si la contrainte est libre). Comme chaque contrainte est de type $\le 1$, elle est saturée par au plus une variable. Le test de réalisabilité et la mise à jour coûtent donc $O(|\{i : a_{ij}=1\}|)$. La matrice est représentée sous forme creuse : par lignes (\texttt{rows}) et par colonnes (\texttt{cols}).
+
+\noindent
+\textbf{Illustration sur \texttt{didactic}.} Les utilités valent $u=(3.33,\,1.25,\,2.0,\,3.0,\,2.25,\,6.5,\,5.5,\,1.0,\,1.5)$.
+\begin{enumerate}
+\item On choisit $x_6$ ($u_6=6.5$). $x_6$ apparaît dans les contraintes 3 et 5 : on élimine les variables 1, 2, 3, 5, 8 et 9. Il reste $I=\{4,7\}$.
+\item On choisit $x_7$ ($u_7=5.5$). $x_7$ apparaît dans les contraintes 1 et 6, qui ne contiennent pas la variable 4. Il reste $I=\{4\}$.
+\item On choisit $x_4$, et $I=\emptyset$.
+\end{enumerate}
+On obtient $x_0=\{x_4,x_6,x_7\}$ avec $z(x_0)=6+13+11=30$. C'est la solution optimale, confirmée par HiGHS.
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Heuristique d'amélioration appliquée au SPP}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+\textbf{Voisinages.} Un échange $k$-$p$ fait passer $k$ variables de 1 à 0 et $p$ variables de 0 à 1. Le voisinage $V(x)$ est l'union des quatre échanges retenus dans \cite{DGR04} :
+\begin{itemize}
+\item \textbf{0-1} : ajouter une variable $j$ libre, gain $c_j$ ;
+\item \textbf{1-1} : remplacer $k$ par $j$, gain $c_j-c_k$ ;
+\item \textbf{2-1} : remplacer $k_1$ et $k_2$ par $j$, gain $c_j-c_{k_1}-c_{k_2}$ ;
+\item \textbf{1-2} : remplacer $k$ par deux variables $j_1$ et $j_2$ compatibles, gain $c_{j_1}+c_{j_2}-c_k$.
+\end{itemize}
+Le 1-1 seul ne suffit pas. Sur une instance \emph{unicost}, un échange 1-1 a un gain toujours nul, et un échange 2-1 un gain toujours négatif. Seul le 1-2 peut améliorer ces instances, et c'est pourquoi on l'inclut.
+
+\noindent
+\textbf{Évaluation efficace.} Pour une variable $j$ à 0, on note $B(j)=\{\texttt{owner}[i] : a_{ij}=1,\ \texttt{owner}[i]\neq 0\}$ l'ensemble de ses \emph{bloqueurs}. $j$ peut entrer dans la solution si et seulement si on retire $B(j)$. Le mouvement correspondant est donc un 0-1 si $|B(j)|=0$, un 1-1 si $|B(j)|=1$ et un 2-1 si $|B(j)|=2$. Les 1-2 s'obtiennent en appariant deux variables de même bloqueur unique $k$ qui ne partagent aucune contrainte. Un seul balayage de la matrice creuse ($O(nnz(A))$), complété par l'examen des paires au sein de chaque groupe, suffit ainsi à évaluer tout le voisinage.
+
+\begin{algorithm}[H]
+\caption{Plus profonde descente (\texttt{descente!}, \texttt{src/localsearch.jl})}
+\begin{algorithmic}[1]
+\Repeat
+  \State calculer $B(j)$ pour tout $j$ tel que $x_j=0$
+  \State $\delta^\star \gets$ meilleur gain parmi les mouvements 0-1, 1-1, 2-1, 1-2
+  \If{$\delta^\star > 0$} appliquer le mouvement correspondant \EndIf
+\Until{$\delta^\star \le 0$} \Comment{optimum local pour $V$}
+\State \Return $x$
+\end{algorithmic}
+\end{algorithm}
+
+\noindent
+On a retenu la \emph{plus profonde} descente (meilleur voisin améliorant) plutôt que la première amélioration : l'évaluation du voisinage complet est de toute façon un balayage unique, et la trajectoire obtenue est déterministe, donc reproductible. Pour la validation, la descente a été testée sur 300 instances aléatoires de petite taille ($n\le 25$). À chaque fois, la solution finale était réalisable, et une énumération exhaustive de tous les échanges 0-1, 1-1, 2-1 et 1-2 confirmait qu'il s'agit bien d'un optimum local.
+
+\noindent
+\textbf{Illustration sur \texttt{didactic}.} La construction gloutonne y fournit déjà l'optimum, donc la descente ne trouve aucun mouvement améliorant. Pour illustrer, on part de $x=\{x_1\}$ ($z=10$), une solution maximale qu'une construction randomisée peut produire.
+\begin{enumerate}
+\item $B(6)=\{1\}$ (contrainte 5) et $B(7)=\{1\}$ (contrainte 1). Les variables 6 et 7 ne partagent aucune contrainte. Le meilleur mouvement est le 1-2 « retirer $x_1$, ajouter $x_6$ et $x_7$ », de gain $13+11-10=14$, d'où $z=24$.
+\item La variable 4 n'est plus bloquée (la contrainte 7 est libérée) : le mouvement 0-1 « ajouter $x_4$ » a un gain de $6$, d'où $z=30$.
+\item Plus aucun mouvement améliorant n'existe : on a atteint l'optimum local $\{x_4,x_6,x_7\}$, ici également l'optimum global.
+\end{enumerate}
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Expérimentation numérique}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\noindent
+\textbf{Environnement de référence.} Les calculs ont été faits sur une machine virtuelle Linux : processeur Intel Xeon à 2{,}10 GHz, 2 c\oe urs, 7 Go de RAM. Les versions utilisées sont Julia 1.13.4, JuMP 1.32.1 et HiGHS 1.28.0 (mono-thread). Les temps sont mesurés avec \texttt{@elapsed}, après un premier appel sur \texttt{didactic} pour que la compilation JIT ne soit pas comptabilisée. Les résultats sont reproductibles avec \texttt{experimentationSPP()} (fichier \texttt{res/EI1\_resultats.csv}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{construction} & \multicolumn{3}{c}{après descente} & \multicolumn{3}{c}{solveur MIP (HiGHS)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+instance & $\hat z_0$ & écart (\%) & $\hat z$ & écart (\%) & CPUt (ms) & $\tilde z$ & borne & CPUt (s) \\
+\midrule
+\input{tables/ei1_resultats.tex}
+\end{tabular}
+\caption{Résultats de l'EI1. Écart $=100\,(\tilde z-\hat z)/\tilde z$. $^\dagger$ : limite de 600 s atteinte, $\tilde z$ est la meilleure solution du solveur ; l'écart est alors calculé par rapport à la meilleure valeur connue (ici égale à $\tilde z$). $^\ddagger$ : écart à l'optimum prouvé dans \cite{DGR04} ($z^*=67$ et $z^*=40$).}
+\label{tab:ei1}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{ei1_qualite.pdf}
+\caption{Qualité relative des solutions heuristiques ($\hat z/\tilde z$).}
+\end{figure}
+
+%
+% -----------------------------------------------------------------------------------------------------------------------------------------------------
+%
+
+\vspace{5mm}
+\noindent
+\fbox{
+  \begin{minipage}{0.97 \textwidth}
+    \begin{center}
+      \vspace{1mm}
+        \Large{Discussion}
+      \vspace{1mm}
+    \end{center}
+  \end{minipage}
+}
+\vspace{2mm}
+
+\input{discussion_ei1.tex}
+
+\vfill
+\break

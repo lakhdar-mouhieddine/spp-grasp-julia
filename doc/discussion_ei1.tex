@@ -1,0 +1,25 @@
+\noindent
+\textbf{L'usage d'une heuristique se justifie-t-il ?} Oui, dès que les instances grossissent. HiGHS prouve l'optimalité en moins de 2 s pour les deux instances à $n=100$, mais il lui faut 26 s et 114 s pour celles à $n=200$, et 504 s pour \texttt{500rnd1100}. Pour quatre des cinq instances à $n=500$, la limite de 600 s est atteinte avec un écart encore important entre la meilleure solution et la borne supérieure. Par exemple, sur \texttt{500rnd0100}, la solution vaut 323 pour une borne de 560, et sur \texttt{500rnd1800}, elle vaut 13 pour une borne de 28. Sur \texttt{1000rnd0100} ($m=5000$, 130\,000 non-zéros) et \texttt{2000rnd0100} ($m=10\,000$, 509\,000 non-zéros), HiGHS ne produit en 600 s ni solution réalisable ni borne. La raison est visible dans la colonne $\bar z$ du tableau des instances : la relaxation linéaire, qui guide le \emph{branch and bound}, est très lâche pour le SPP. Elle vaut 676{,}5 sur \texttt{500rnd0100}, pour une meilleure solution connue de 323, et 330{,}3 sur \texttt{1000rnd0100}, pour un optimum de 67. L'instance unicost \texttt{200rnd0400} est aussi difficile que des instances pondérées plus grandes : le temps de résolution ne dépend pas seulement de la taille.
+
+\noindent
+\textbf{Qualité des solutions.} La référence est l'optimum quand il est prouvé (par HiGHS, ou par \cite{DGR04} pour \texttt{1000rnd0100} et \texttt{2000rnd0100}, noté $^\ddagger$), sinon la meilleure valeur connue. Par rapport à cette référence :
+\begin{itemize}
+\item la construction gloutonne seule est à 8 à 31\,\% de l'optimum ;
+\item la descente réduit cet écart sur 7 instances sur 11, parfois fortement (\texttt{500rnd1500} : de 11{,}5\,\% à 3{,}9\,\% ; \texttt{500rnd1800} : de 30{,}8\,\% à 7{,}7\,\%) ;
+\item mais elle reste à 12 à 27\,\% sur \texttt{500rnd0100}, \texttt{500rnd0600}, \texttt{500rnd1100} et \texttt{1000rnd0100}, et à 7{,}5\,\% sur \texttt{2000rnd0100} (37 pour un optimum de 40).
+\end{itemize}
+Sur quatre de ces instances, la solution gloutonne est déjà un optimum local pour les quatre voisinages. La descente, déterministe, ne peut alors rien faire : c'est sa limite structurelle.
+
+\noindent
+\textbf{Rôle des voisinages.} Sur les instances unicost, toutes les améliorations viennent des mouvements 1-2 et 0-1, comme prévu par l'analyse des gains. Pour mesurer l'apport des voisinages, on a comparé à une descente limitée au seul 1-1, celui suggéré en exemple dans l'énoncé. Elle n'améliore que 4 instances sur 11, contre 7 pour la descente complète, et aucune instance unicost. Elle s'arrête aussi plus bas : 343 au lieu de 367 sur \texttt{100rnd0100}, 359 au lieu de 397 sur \texttt{200rnd0100}, 1112 au lieu de 1149 sur \texttt{500rnd1500}.
+
+\noindent
+\textbf{Temps de résolution.} La construction suivie de la descente prend entre 0{,}04 et 1{,}7 ms. Le solveur MIP prend de 0{,}8 s à plus de 600 s. Le rapport entre les deux est de l'ordre de $10^4$ à $10^6$.
+
+\noindent
+\textbf{Le recours aux (méta)heuristiques est-il prometteur ?} Oui. Une solution coûte moins d'une milliseconde, donc on peut en produire des dizaines de milliers dans le temps que met le solveur à traiter une seule instance moyenne. Le défaut de l'approche actuelle n'est pas sa vitesse, mais son manque de diversification : elle produit une seule trajectoire, qui s'arrête au premier optimum local. Plusieurs pistes en découlent :
+\begin{enumerate}
+\item randomiser la construction et répéter construction et descente : c'est exactement GRASP, objet de l'EI2 ;
+\item apprendre au fil des itérations, sur le paramètre de randomisation (ReactiveGRASP) ou sur les contraintes souvent saturées (\emph{greedy3} de Delorme et al.) ;
+\item accepter des mouvements dégradants pour quitter les optima locaux (recherche tabou, recuit simulé).
+\end{enumerate}

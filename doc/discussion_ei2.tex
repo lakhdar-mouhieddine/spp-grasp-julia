@@ -1,0 +1,40 @@
+\noindent
+\textbf{Constat comparatif.} Le tableau ci-dessous résume les trois approches, en nombre d'instances où la valeur de référence est atteinte.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+ & EI1 (construction + descente) & GRASP ($\alpha=0.3$) & ReactiveGRASP \\
+\midrule
+$z_{ref}$ atteint (sur 11 instances) & 0 & 11 (10 dans tous les runs) & 11 (dans tous les runs) \\
+écart maximal à $z_{ref}$ & 26{,}9\,\% & 1{,}6\,\% (1 run, 1 instance) & 0\,\% \\
+temps & $<1$ ms & quelques secondes & quelques secondes \\
+réglage préalable de $\alpha$ & -- & nécessaire & aucun \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{De l'EI1 à GRASP.} Le gain vient de la répétition randomisée. L'heuristique de l'EI1 reste à 1 à 27\,\% de la référence, alors que GRASP atteint la référence en quelques secondes. Sur les 5 instances dont HiGHS prouve l'optimum, il atteint l'optimum. Sur les 4 instances où HiGHS s'arrête à 600 s, GRASP retrouve en moins de 5 s la meilleure solution du solveur (323, 8, 1196 et 13). Sur \texttt{1000rnd0100} et \texttt{2000rnd0100}, il trouve 67 et 40, les optima prouvés dans \cite{DGR04}, alors que le solveur ne trouve aucune solution. Sur \texttt{2000rnd0100}, l'optimum est atteint dès la première itération (relevé à 0{,}05 s), dans tous les runs des deux variantes, alors que le glouton déterministe de l'EI1 s'arrête à 37 : la randomisation de la construction suffit ici à faire la différence. GRASP atteint donc l'optimum prouvé sur 7 instances. Pour les 4 autres, l'optimalité des valeurs trouvées n'est pas démontrée, car les bornes de HiGHS restent lâches.
+\item \textbf{De GRASP à ReactiveGRASP.} À budget égal, la qualité finale est identique sur 10 instances, et ReactiveGRASP est plus robuste sur la onzième (\texttt{200rnd0400}). Son principal avantage est ailleurs : il évite le réglage préalable de $\alpha$. L'étude de $\alpha$ a coûté 210 runs de 5 s, soit environ 17 min de calcul, alors que ReactiveGRASP atteint la même qualité sans connaissance préalable et retrouve les mêmes valeurs saillantes.
+\end{itemize}
+
+\noindent
+\textbf{Limites de l'étude.}
+\begin{enumerate}
+\item Les instances retenues sont peu discriminantes pour GRASP : la référence est atteinte en quelques secondes au plus, et le budget de 60 s n'est pas une contrainte ici. Même l'ajout de \texttt{2000rnd0100}, la plus grande instance pondérée de la collection, n'a pas changé ce constat. C'est l'expérience à grain fin qui permet de différencier les variantes.
+\item Les écarts observés au début de la recherche portent sur 10 runs. Ce sont des tendances, pas des différences démontrées statistiquement.
+\item $\alpha=0.3$ a été réglé sur les instances de test elles-mêmes, ce qui avantage la version de base.
+\end{enumerate}
+
+\noindent
+\textbf{Recommandations.}
+\begin{itemize}
+\item Utiliser \textbf{ReactiveGRASP}, avec $\mathcal{A}=\{0.1,\dots,1.0\}$, $N_\alpha=500$ et $\delta=5$. Ces deux derniers paramètres ont peu d'influence (tableau~\ref{tab:rparams}).
+\item À défaut, utiliser GRASP avec $\alpha\in[0.1,0.5]$ et ne jamais prendre $\alpha\ge 0.9$.
+\item Garder les quatre voisinages dans la descente : le 1-2 est indispensable sur les instances unicost.
+\end{itemize}
+
+\noindent
+\textbf{Variante retenue pour la suite : ReactiveGRASP.} Il est aussi bon que la meilleure version réglée à la main, plus robuste, et ne demande aucun réglage. Pour l'EI3, deux points sont à prévoir. D'abord, ajouter des instances plus difficiles, comme l'instance ferroviaire réelle \texttt{rail582} ou de grandes instances unicost (la seule instance qui ait départagé les variantes, \texttt{200rnd0400}, est unicost) afin que la comparaison avec la métaheuristique concurrente ne se joue pas uniquement sur les premières secondes. Ensuite, revoir la valuation de ReactiveGRASP (moyenne de toutes les solutions plutôt que des 5 meilleures), pour que l'apprentissage reste informatif.
